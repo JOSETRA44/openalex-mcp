@@ -8,12 +8,13 @@ command instead of a tool call).
 
 Before relying on it, confirm it's installed:
 ```bash
-openalex --version || pip install openalex-mcp    # or: uv tool install openalex-mcp
+openalex --version || uv tool install git+https://github.com/JOSETRA44/openalex-mcp   # not on PyPI yet
 ```
 
-Auth works the same way as the MCP server — set `OPENALEX_API_KEY` (or `OPENALEX_EMAIL`)
-in the environment or a `.env` file. No key set → the CLI exits with a config error
-telling you to set one; get a free key at https://openalex.org/settings/api.
+Auth works the same way as the MCP server — set `OPENALEX_API_KEY` in the environment
+or a `.env` file. Without a key the CLI still runs, on OpenAlex's small keyless daily
+budget (shared per IP address), and prints a warning; get a free key at
+https://openalex.org/settings/api.
 
 ---
 

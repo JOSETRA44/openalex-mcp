@@ -273,7 +273,7 @@ def test_row_writer_streams_one_jsonl_line_per_row():
     for row in RAGGED_ROWS:
         writer.write(row)
     assert writer.count == 2
-    assert [json.loads(l) for l in stream.getvalue().splitlines()] == RAGGED_ROWS
+    assert [json.loads(line) for line in stream.getvalue().splitlines()] == RAGGED_ROWS
 
 
 def test_row_writer_streams_csv_with_a_header_from_the_first_row():

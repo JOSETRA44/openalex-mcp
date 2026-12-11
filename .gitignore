@@ -21,8 +21,10 @@ dist/
 build/
 *.whl
 
-# Testing
+# Testing / linting
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
 htmlcov/
 *.xml
@@ -37,8 +39,8 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# uv
-uv.lock
+# uv.lock is committed on purpose: CI installs with `uv sync --locked`, so every
+# run (and every contributor) resolves exactly the same dependency versions.
 
 # Claude Code local config
 .antigravity.json

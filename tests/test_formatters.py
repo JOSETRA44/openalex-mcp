@@ -1,19 +1,16 @@
 """Unit tests for formatter functions — no network required."""
 
-import pytest
 from openalex_mcp.formatters import (
     _sg,
-    _strip_oa_id,
     _strip_doi,
-    format_works_list,
-    format_work,
-    format_authors_list,
+    _strip_oa_id,
     format_author,
-    format_institutions_list,
-    format_institution,
-    format_sources_list,
-    format_source,
+    format_authors_list,
     format_group_by,
+    format_institutions_list,
+    format_sources_list,
+    format_work,
+    format_works_list,
 )
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────

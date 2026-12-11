@@ -14,7 +14,7 @@ import io
 import json
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, TextIO
 
 from .. import cli_output as legacy
@@ -23,7 +23,7 @@ SOURCE = "openalex"
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def build_envelope(
@@ -106,11 +106,11 @@ def generic_table(rows: list[dict], stream: TextIO) -> None:
             min(40, max(len(c), *(len(_cell(r.get(c))) for r in rows)))
             for c in columns
         ]
-        header = "  ".join(c.upper()[:w].ljust(w) for c, w in zip(columns, widths))
+        header = "  ".join(c.upper()[:w].ljust(w) for c, w in zip(columns, widths, strict=True))
         print(header)
         print("-" * len(header))
         for row in rows:
-            print("  ".join(_cell(row.get(c))[:w].ljust(w) for c, w in zip(columns, widths)))
+            print("  ".join(_cell(row.get(c))[:w].ljust(w) for c, w in zip(columns, widths, strict=True)))
 
 
 class RowWriter:
@@ -158,7 +158,7 @@ class Output:
         legacy.set_color(self.color)
         self._handle: TextIO | None = None
 
-    def __enter__(self) -> "Output":
+    def __enter__(self) -> Output:
         self._handle = open(self.path, "w", encoding="utf-8", newline="") if self.path else None
         return self
 

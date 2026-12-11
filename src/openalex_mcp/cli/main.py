@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import io
 import json
 import sys
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -290,6 +292,10 @@ def main() -> None:
     # redirected there is no console to appease, so force UTF-8: a piped
     # `-f jsonl` must not lose characters on its way to jq.
     for stream in (sys.stdout, sys.stderr):
+        # Only a real text stream can be reconfigured; a replaced one (pytest
+        # capture, an embedding host) is left alone.
+        if not isinstance(stream, io.TextIOWrapper):
+            continue
         try:
             if stream.isatty():
                 stream.reconfigure(errors="replace")

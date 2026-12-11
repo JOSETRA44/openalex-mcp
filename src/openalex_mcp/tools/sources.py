@@ -1,12 +1,18 @@
 """Tools for searching journals, conferences, and other publication sources in OpenAlex."""
 
+import re
+
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.exceptions import McpError
-from mcp.types import ErrorData, INTERNAL_ERROR
+from mcp.types import INTERNAL_ERROR, ErrorData
 
 from ..client import OpenAlexClient
 from ..exceptions import OpenAlexAPIError
-from ..formatters import format_sources_list, format_source
+from ..formatters import format_source, format_sources_list
+
+# ISSN: four digits, hyphen, three digits and a check character that is a digit
+# or X (e.g. 0002-953X). Plenty of real journals end in X.
+_ISSN = re.compile(r"\d{4}-\d{3}[\dX]", re.IGNORECASE)
 
 
 async def search_sources(
@@ -53,9 +59,8 @@ def _source_path(source_id: str) -> str:
 
     if ident.startswith("S") and ident[1:].isdigit():
         return f"/sources/{ident}"
-    if "-" in ident and len(ident) == 9 and ident.replace("-", "").isdigit():
-        # ISSN format: XXXX-XXXX
-        return f"/sources/issn:{ident}"
+    if _ISSN.fullmatch(ident):
+        return f"/sources/issn:{ident.upper()}"
     return f"/sources/{ident}"
 
 

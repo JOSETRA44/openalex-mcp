@@ -52,7 +52,8 @@ _RULES: tuple[tuple[type[BaseException], str, str], ...] = (
     (OpenAlexAuthError, "auth",
      "Set OPENALEX_API_KEY or OPENALEX_EMAIL, or pass --api-key/--email. Free key: https://openalex.org/settings/api"),
     (OpenAlexRateLimitError, "rate_limit",
-     "Wait for the rate-limit window to reset, lower --per-page, or set OPENALEX_EMAIL to join the polite pool."),
+     "Wait for the reset time in the message, or set a free OPENALEX_API_KEY "
+     "(https://openalex.org/settings/api) for a larger daily budget."),
     (OpenAlexNetworkError, "network",
      "Check connectivity to api.openalex.org and retry; the request never reached the API."),
     (OpenAlexConfigError, "auth",

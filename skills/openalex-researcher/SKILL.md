@@ -2,8 +2,8 @@
 name: openalex-researcher
 version: 2.0.0
 description: >
-  Search and analyze scholarly literature via OpenAlex (250M+ works, 300M+ authors,
-  100K+ institutions, 250K+ journals/sources — free, CC0, no paywall). Use this skill
+  Search and analyze scholarly literature via OpenAlex, the open (CC0) index of papers,
+  authors, institutions, journals and citations. Use this skill
   whenever the user wants to find academic papers, look up a researcher's publication
   record or h-index, audit a university's research output, discover journals, trace
   citation networks, or chart publication trends over time — even if they don't say
@@ -44,7 +44,7 @@ Use this skill whenever the user needs to:
 - Generate year-by-year citation or publication trend charts
 - Understand the research landscape of a topic or field
 
-OpenAlex covers 250M+ works, 300M+ authors, and 100K+ institutions. All data is free (CC0).
+OpenAlex indexes works, authors, institutions, sources and citations. All data is CC0.
 
 ---
 

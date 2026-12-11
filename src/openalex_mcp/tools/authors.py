@@ -2,11 +2,11 @@
 
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.exceptions import McpError
-from mcp.types import ErrorData, INTERNAL_ERROR
+from mcp.types import INTERNAL_ERROR, ErrorData
 
 from ..client import OpenAlexClient
 from ..exceptions import OpenAlexAPIError
-from ..formatters import format_authors_list, format_author
+from ..formatters import format_author, format_authors_list
 
 
 async def search_authors(

@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 
 import httpx
 
+from . import __version__
 from .cache import CacheBackend, MemoryCache
 from .config import OpenAlexSettings
 from .exceptions import (
@@ -22,11 +23,49 @@ from .exceptions import (
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://api.openalex.org"
+USER_AGENT = f"openalex-mcp/{__version__} (https://github.com/JOSETRA44/openalex-mcp)"
 
 # Query params that identify the caller. They must never reach the cache key
 # (two users sharing a machine would otherwise get separate cache entries for
-# identical questions) and must never be written into a cache file.
+# identical questions) and must never be written into a cache file. The API key
+# is no longer sent as a param at all (see _headers), but a caller may still
+# pass one explicitly, so it stays on the list.
 _AUTH_PARAMS = ("api_key", "mailto")
+
+# Longest wait the client will sit through before retrying. OpenAlex answers an
+# exhausted *daily* budget with a 429 whose Retry-After runs until midnight UTC
+# (measured 2026-12-11: Retry-After: 66354, i.e. ~18 h). Sleeping on that hung
+# the CLI and every MCP tool call for hours; past this cap we fail fast instead.
+MAX_RETRY_WAIT_SECONDS = 60.0
+
+
+def _format_wait(seconds: float) -> str:
+    minutes = int(seconds // 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours} h {minutes} min"
+    if minutes:
+        return f"{minutes} min"
+    return f"{int(seconds)} s"
+
+
+def _retry_after(resp: httpx.Response, attempt: int) -> float:
+    """Seconds to wait before retrying a 429; exponential backoff if unstated."""
+    try:
+        return max(0.0, float(resp.headers["Retry-After"]))
+    except (KeyError, ValueError):
+        # Missing, or the HTTP-date form, which OpenAlex does not send.
+        return float(2**attempt)
+
+
+def _budget_exhausted(wait: float) -> OpenAlexRateLimitError:
+    return OpenAlexRateLimitError(
+        f"OpenAlex rate limit reached; it resets in about {_format_wait(wait)}. "
+        "Without an API key requests share a small daily budget per IP address; "
+        "a free key (https://openalex.org/settings/api) raises it.",
+        status_code=429,
+        retry_after=wait,
+    )
 
 
 class _RateLimitState:
@@ -38,13 +77,16 @@ class _RateLimitState:
         self.reset_at: float | None = None  # Unix timestamp
 
     def update(self, headers: httpx.Headers) -> None:
+        # OpenAlex spells these X-RateLimit-* (no hyphen inside "RateLimit"),
+        # and Reset is *seconds from now*, not a Unix timestamp: on 2026-12-11
+        # at 05:34 UTC it read 66354, the time left until midnight UTC.
         try:
-            if "X-Rate-Limit-Limit" in headers:
-                self.limit = int(headers["X-Rate-Limit-Limit"])
-            if "X-Rate-Limit-Remaining" in headers:
-                self.remaining = int(headers["X-Rate-Limit-Remaining"])
-            if "X-Rate-Limit-Reset" in headers:
-                self.reset_at = float(headers["X-Rate-Limit-Reset"])
+            if "X-RateLimit-Limit" in headers:
+                self.limit = int(headers["X-RateLimit-Limit"])
+            if "X-RateLimit-Remaining" in headers:
+                self.remaining = int(headers["X-RateLimit-Remaining"])
+            if "X-RateLimit-Reset" in headers:
+                self.reset_at = time.time() + float(headers["X-RateLimit-Reset"])
         except (ValueError, KeyError):
             pass
 
@@ -60,10 +102,16 @@ class _RateLimitState:
         }
 
     async def wait_if_needed(self) -> None:
+        """Sit out a short window; leave a long one for the API to refuse.
+
+        Single-entity lookups are not charged against the same budget as
+        searches, so a long reset is no reason to block the next call.
+        """
         if self.remaining is not None and self.remaining <= 0 and self.reset_at:
             wait = max(0.0, self.reset_at - time.time()) + 0.5
-            logger.warning("Rate limit reached. Sleeping %.1fs until reset.", wait)
-            await asyncio.sleep(wait)
+            if wait <= MAX_RETRY_WAIT_SECONDS:
+                logger.warning("Rate limit reached. Sleeping %.1fs until reset.", wait)
+                await asyncio.sleep(wait)
 
 
 class OpenAlexClient:
@@ -79,7 +127,7 @@ class OpenAlexClient:
         settings: OpenAlexSettings,
         cache: CacheBackend | None = None,
         refresh: bool = False,
-        transport: httpx.BaseTransport | httpx.AsyncBaseTransport | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._settings = settings
         self._cache: CacheBackend = cache if cache is not None else MemoryCache()
@@ -97,7 +145,7 @@ class OpenAlexClient:
             base_url=BASE_URL,
             timeout=30.0,
             transport=self._transport,
-            headers={"User-Agent": "openalex-mcp/0.2.0 (https://github.com/JOSETRA44/openalex-mcp)"},
+            headers=self._headers(),
         )
         return self
 
@@ -110,15 +158,29 @@ class OpenAlexClient:
     def rate_limit_meta(self) -> dict[str, Any]:
         return self._rl.as_meta()
 
-    def _auth_params(self) -> dict[str, str]:
-        """Return the auth query parameter(s) for this request."""
-        params: dict[str, str] = {}
+    def _headers(self) -> dict[str, str]:
+        """Default headers, including the API key when one is configured.
+
+        The key goes in ``Authorization: Bearer`` rather than ``?api_key=``:
+        httpx logs every request URL at INFO (the server's default log level),
+        and MCP clients persist server stderr to log files, so a key in the
+        query string ended up written to disk in clear text. OpenAlex accepts
+        both forms; the header keeps the secret out of URLs, logs and proxies.
+        """
+        headers = {"User-Agent": USER_AGENT}
         if self._settings.api_key:
-            params["api_key"] = self._settings.api_key
-        elif self._settings.email:
-            # Polite pool: identified by email (slower but no key needed)
-            params["mailto"] = self._settings.email
-        return params
+            headers["Authorization"] = f"Bearer {self._settings.api_key}"
+        return headers
+
+    def _auth_params(self) -> dict[str, str]:
+        """Return the identifying query parameter, if any.
+
+        ``mailto`` is a contact address, not a credential; it is only sent
+        when there is no API key, as before.
+        """
+        if not self._settings.api_key and self._settings.email:
+            return {"mailto": self._settings.email}
+        return {}
 
     @staticmethod
     def _cache_key(path: str, params: dict, method: str = "GET") -> str:
@@ -178,14 +240,17 @@ class OpenAlexClient:
                     status_code=404,
                 )
             if resp.status_code == 429:
+                wait = _retry_after(resp, attempt)
+                if wait > MAX_RETRY_WAIT_SECONDS:
+                    raise _budget_exhausted(wait)
                 if attempt < self._settings.max_retries:
-                    retry_after = float(resp.headers.get("Retry-After", 2 ** attempt))
-                    logger.warning("429 rate limit (attempt %d). Waiting %.1fs.", attempt + 1, retry_after)
-                    await asyncio.sleep(retry_after)
+                    logger.warning("429 rate limit (attempt %d). Waiting %.1fs.", attempt + 1, wait)
+                    await asyncio.sleep(wait)
                     continue
                 raise OpenAlexRateLimitError(
                     "OpenAlex rate limit exceeded after all retries.",
                     status_code=429,
+                    retry_after=wait,
                 )
 
             # Try to surface OpenAlex error message

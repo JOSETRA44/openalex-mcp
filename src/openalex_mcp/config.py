@@ -5,8 +5,6 @@ from functools import lru_cache
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from .exceptions import OpenAlexConfigError
-
 
 class OpenAlexSettings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -22,20 +20,20 @@ class OpenAlexSettings(BaseSettings):
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     def auth_warning(self) -> str | None:
-        """Advise on rate limits, if nothing identifies us to OpenAlex.
+        """Advise on the daily budget when no API key is configured.
 
-        OpenAlex serves anonymous requests, so refusing to start without a key
-        would be inventing a requirement the API does not have — and it made
-        this server unusable exactly as our own README describes installing it.
-        Supplying an email joins the *polite pool*, which raises the rate limit;
-        that is worth recommending, not worth blocking on.
+        OpenAlex serves requests without a key, so refusing to start without
+        one would invent a requirement the API does not have. But its current
+        pricing gives keyless callers only a small daily budget shared by every
+        caller on the same IP address, and a free key raises it; the old
+        "polite pool" (an email in ``mailto``) is no longer what OpenAlex's
+        documentation offers for that. Worth saying, not worth blocking on.
         """
-        if not self.api_key and not self.email:
+        if not self.api_key:
             return (
-                "No OPENALEX_EMAIL or OPENALEX_API_KEY set — running in the anonymous "
-                "pool, which has a lower rate limit. Set OPENALEX_EMAIL to your address "
-                "to join the polite pool: https://docs.openalex.org/how-to-use-the-api/"
-                "api-overview#authentication"
+                "No OPENALEX_API_KEY set: requests use OpenAlex's small keyless daily "
+                "budget, shared by everyone on your IP address. A free key raises it: "
+                "https://openalex.org/settings/api"
             )
         return None
 

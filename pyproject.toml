@@ -5,16 +5,32 @@ build-backend = "hatchling.build"
 [project]
 name = "openalex-mcp"
 version = "0.2.0"
-description = "MCP server for the OpenAlex open scholarly database — works, authors, institutions, sources and more"
+description = "Search academic papers, authors, citations and journals in OpenAlex from AI agents (MCP server) or the terminal (CLI)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-keywords = ["mcp", "openalex", "academic", "research", "model-context-protocol", "scholarly"]
+authors = [{ name = "José Gabriel Huanaco Muñoz" }]
+keywords = [
+    "openalex",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "academic-search",
+    "literature-review",
+    "scholarly",
+    "citations",
+    "bibliometrics",
+    "cli",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
+    "Environment :: Console",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 dependencies = [
@@ -50,7 +66,35 @@ dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
     "respx>=0.21.0",
+    # Exact pins: a new linter/type-checker release must not turn CI red on
+    # an unchanged tree. Bump them deliberately, in their own commit.
+    "ruff==0.17.7",
+    "mypy==2.4.1",
 ]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+# The rule set is spelled out because ruff's default selection changes between
+# releases; CI must judge the same code the same way tomorrow.
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E4", "E7", "E9",  # pycodestyle errors that are bugs, not style
+    "F",               # pyflakes: undefined names, unused imports/variables
+    "B",               # bugbear: likely bugs (blind asserts, mutable defaults)
+    "ASYNC",           # blocking calls inside async code
+    "I",               # import order
+    "UP",              # syntax the minimum Python version makes obsolete
+]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+warn_unused_ignores = true
+warn_redundant_casts = true
