@@ -8,14 +8,21 @@ should keep working for the people already using it.
 ```bash
 git clone https://github.com/JOSETRA44/openalex-mcp
 cd openalex-mcp
-uv sync              # creates the venv and installs dev dependencies
-uv run pytest -q     # run the test suite
+uv sync --locked     # creates the venv with the exact versions in uv.lock
+uv run pytest        # run the test suite (no network)
+uv run ruff check .  # lint
+uv run mypy          # type-check src/
 ```
 
-## The contract
+`uv.lock` is committed. If you change dependencies in `pyproject.toml`, run `uv lock`
+and commit both files; CI installs with `--locked` and fails if they disagree. Ruff
+and mypy are pinned to exact versions in the `dev` group, so bump them on purpose,
+in their own commit.
 
-This CLI implements [`ARSENAL-SPEC.md`](../ARSENAL-SPEC.md), shared with the other
-research servers in this workspace. If you add or change a command, it must keep:
+## The CLI contract
+
+Scripts and AI agents depend on the `openalex` CLI behaving predictably. If you add
+or change a command, it must keep:
 
 - all five output formats working, including on an **empty** result set;
 - the JSON envelope shape, with `count == len(rows)`;
@@ -23,15 +30,18 @@ research servers in this workspace. If you add or change a command, it must keep
 - `describe --json` listing your new command, with `row_fields` and an example;
 - data on stdout, notes and progress on stderr.
 
-Check it with:
+`tests/test_describe.py` and `tests/test_cli_render.py` check most of this
+automatically.
 
-```bash
-arsenal doctor openalex --live
-```
+## Tests and CI
 
-## Tests
-
-- `uv run pytest -q` — the suite must be green before you open a PR.
+- `uv run pytest`, `uv run ruff check .` and `uv run mypy` must pass before you open a
+  PR. GitHub Actions runs them on every push and pull request (Python 3.11–3.13 and
+  Windows), then builds the wheel, smoke-tests the installed package with
+  `scripts/smoke_test_installed.py`, and validates `server.json` against the MCP
+  registry schema.
+- Every `openalex ...` example in `README.md` is parsed by the test suite, so keep
+  them real.
 
 Tests must be **hermetic**: no network calls, no reliance on the developer's real
 cache directory or credentials. Mock the transport and point the cache at a

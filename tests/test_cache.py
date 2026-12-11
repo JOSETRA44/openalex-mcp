@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import logging
 import time
 
 import pytest
 
+from openalex_mcp import __version__
 from openalex_mcp import cache as cache_mod
 from openalex_mcp.cache import (
     DiskCache,
@@ -23,7 +25,7 @@ from openalex_mcp.cache import (
     cache_stats,
 )
 from openalex_mcp.client import OpenAlexClient
-from openalex_mcp.exceptions import OpenAlexAuthError
+from openalex_mcp.exceptions import OpenAlexAPIError, OpenAlexAuthError
 
 # `openalex_mcp.cli.__init__` re-exports a function called `main`, which shadows
 # the submodule attribute — import_module is the only way to reach the module.
@@ -152,10 +154,7 @@ async def test_an_expired_entry_is_refetched(
     assert body["results"][0]["title"] == "Second body"
 
 
-async def test_an_expired_entry_is_deleted_from_disk(
-    recording_transport, make_client, disk_cache, frozen_clock
-):
-    transport = recording_transport(WORKS_PAGE)
+def test_an_expired_entry_is_deleted_from_disk(disk_cache, frozen_clock):
     cache = disk_cache
     cache.set("some-key", {"a": 1}, ttl=30)
     assert len(_files(cache)) == 1
@@ -332,7 +331,51 @@ async def test_the_api_key_is_still_sent_on_the_wire(
     transport = recording_transport(WORKS_PAGE)
     async with make_client(transport, cache=disk_cache, api_key=API_KEY) as client:
         await client.request("/works", {"per_page": 1})
-    assert f"api_key={API_KEY}" in str(transport.calls[0])
+    assert transport.requests[0].headers["Authorization"] == f"Bearer {API_KEY}"
+
+
+async def test_the_api_key_never_appears_in_the_request_url(
+    recording_transport, make_client, disk_cache
+):
+    # SECURITY.md promises the key travels only as a header. A key in the URL
+    # leaks through every log line, proxy and error message that prints it.
+    transport = recording_transport(WORKS_PAGE)
+    async with make_client(transport, cache=disk_cache, api_key=API_KEY) as client:
+        await client.request("/works", {"per_page": 1})
+    assert API_KEY not in str(transport.calls[0])
+
+
+async def test_the_api_key_never_reaches_the_logs(
+    recording_transport, make_client, disk_cache, caplog
+):
+    # Regression: httpx logs each request URL at INFO, which is the server's
+    # default level, and MCP clients persist that stderr to disk. With the key
+    # in the query string, it was written to those logs in clear text.
+    transport = recording_transport(WORKS_PAGE)
+    with caplog.at_level(logging.DEBUG):
+        async with make_client(transport, cache=disk_cache, api_key=API_KEY) as client:
+            await client.request("/works", {"per_page": 1})
+    assert caplog.records, "expected httpx to log the request, or this test proves nothing"
+    assert API_KEY not in caplog.text
+
+
+async def test_without_a_key_no_authorization_header_is_sent(
+    recording_transport, make_client, disk_cache
+):
+    transport = recording_transport(WORKS_PAGE)
+    async with make_client(transport, cache=disk_cache, api_key=None) as client:
+        await client.request("/works", {"per_page": 1})
+    assert "Authorization" not in transport.requests[0].headers
+    assert "mailto=tests%40example.com" in str(transport.calls[0])
+
+
+async def test_the_user_agent_carries_the_package_version(
+    recording_transport, make_client, disk_cache
+):
+    transport = recording_transport(WORKS_PAGE)
+    async with make_client(transport, cache=disk_cache) as client:
+        await client.request("/works", {"per_page": 1})
+    assert f"openalex-mcp/{__version__} " in transport.requests[0].headers["User-Agent"]
 
 
 async def test_an_auth_failure_is_never_cached(
@@ -350,8 +393,9 @@ async def test_an_api_error_is_never_cached(
 ):
     transport = recording_transport({"error": "Invalid filter"}, status=400)
     async with make_client(transport, cache=disk_cache) as client:
-        with pytest.raises(Exception):
+        with pytest.raises(OpenAlexAPIError) as raised:
             await client.request("/works", {"per_page": 1})
+    assert raised.value.status_code == 400
     assert _files(disk_cache) == []
 
 

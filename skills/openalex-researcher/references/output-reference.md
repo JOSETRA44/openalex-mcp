@@ -279,9 +279,9 @@ When a tool fails, it raises `McpError` with a descriptive message:
 
 | Scenario | Error message |
 |----------|--------------|
-| Missing API key or email | `Set OPENALEX_API_KEY (recommended) or OPENALEX_EMAIL in your environment` |
 | Invalid API key | `OpenAlex authentication failed (401). Check your OPENALEX_API_KEY` |
 | Entity not found | `Not found in OpenAlex: /works/W9999999999` |
+| Daily budget exhausted | `OpenAlex rate limit reached; it resets in about 18 h 25 min. ...` (fails at once, no long sleep) |
 | Rate limit exhausted | `OpenAlex rate limit exceeded after all retries` |
 | Network timeout | `Request timed out after 30s` |
 | Invalid group_by field | `Invalid group_by value 'xxx'. Valid options: ...` |

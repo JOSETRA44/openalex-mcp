@@ -1,8 +1,8 @@
-from .works import register_works_tools, search_works, get_work
-from .authors import register_authors_tools, search_authors, get_author
-from .institutions import register_institutions_tools, search_institutions, get_institution
-from .sources import register_sources_tools, search_sources, get_source
-from .aggregate import register_aggregate_tools, aggregate_works, InvalidGroupByError, VALID_GROUP_FIELDS
+from .aggregate import VALID_GROUP_FIELDS, InvalidGroupByError, aggregate_works, register_aggregate_tools
+from .authors import get_author, register_authors_tools, search_authors
+from .institutions import get_institution, register_institutions_tools, search_institutions
+from .sources import get_source, register_sources_tools, search_sources
+from .works import get_work, register_works_tools, search_works
 
 __all__ = [
     "register_works_tools",

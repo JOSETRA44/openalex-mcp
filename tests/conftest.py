@@ -8,7 +8,8 @@ of those would pass or fail depending on the machine it ran on.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import httpx
 import pytest
@@ -71,11 +72,13 @@ class RecordingTransport:
         self._responses = responses if isinstance(responses, list) else [responses]
         self._status = status
         self.calls: list[httpx.URL] = []
+        self.requests: list[httpx.Request] = []
         self.transport = httpx.MockTransport(self._handle)
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
         index = min(len(self.calls), len(self._responses) - 1)
         self.calls.append(request.url)
+        self.requests.append(request)
         return httpx.Response(self._status, json=self._responses[index])
 
     @property

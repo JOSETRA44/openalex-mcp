@@ -1,0 +1,112 @@
+# Continuous integration for openalex-mcp.
+#
+# - lint:    ruff + mypy, versions pinned through uv.lock.
+# - test:    the full pytest suite (hermetic, no network) on every supported
+#            Python, plus Windows, whose console encoding the CLI special-cases.
+# - package: builds the sdist and wheel, installs the wheel into a clean
+#            environment with *freshly resolved* dependencies (what a user gets
+#            today, not what the lockfile pins), smoke-tests both executables and
+#            the MCP server, and validates server.json against the official MCP
+#            registry schema. Nothing is published.
+#
+# Every install uses `uv sync --locked`, which fails if uv.lock is out of date
+# with pyproject.toml, so CI runs exactly the versions the lockfile records.
+# Third-party actions are pinned to commit SHAs (tag in the trailing comment).
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.14"
+  CHECK_JSONSCHEMA_VERSION: "0.40.0"
+
+jobs:
+  lint:
+    name: Lint and type-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install (locked)
+        run: uv sync --locked
+      - name: Ruff
+        run: uv run ruff check --output-format=github .
+      - name: Mypy
+        run: uv run mypy
+
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13"]
+        include:
+          - os: windows-latest
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install (locked)
+        run: uv sync --locked
+      - name: Pytest
+        run: uv run pytest -ra
+
+  package:
+    name: Build, install and smoke-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Build sdist and wheel
+        run: uv build
+      - name: Install the wheel into a clean environment
+        run: |
+          uv venv "$RUNNER_TEMP/wheel-env" --python 3.11
+          uv pip install --python "$RUNNER_TEMP/wheel-env/bin/python" dist/*.whl
+      - name: Smoke-test the installed package
+        # Run from outside the checkout so the import cannot come from src/.
+        working-directory: ${{ runner.temp }}
+        run: |
+          PATH="$RUNNER_TEMP/wheel-env/bin:$PATH" \
+            "$RUNNER_TEMP/wheel-env/bin/python" -I "$GITHUB_WORKSPACE/scripts/smoke_test_installed.py"
+      - name: Validate server.json against the MCP registry schema
+        run: |
+          schema_url="$(python3 -c 'import json; print(json.load(open("server.json"))["$schema"])')"
+          uvx "check-jsonschema==${CHECK_JSONSCHEMA_VERSION}" --schemafile "$schema_url" server.json

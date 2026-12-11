@@ -115,7 +115,8 @@ def build_manifest(command: str = "") -> dict[str, Any]:
     for name, subparser in sub.choices.items():
         if command and name != command:
             continue
-        arguments, options = [], []
+        arguments: list[dict[str, Any]] = []
+        options: list[dict[str, Any]] = []
         for action in subparser._actions:
             if isinstance(action, argparse._HelpAction):
                 continue

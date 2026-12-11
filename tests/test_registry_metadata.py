@@ -11,9 +11,12 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
+
+from openalex_mcp import __version__
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,11 +26,12 @@ def manifest() -> dict:
     return json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
 
 
+def pyproject() -> dict:
+    return tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+
+
 def project_version() -> str:
-    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    match = re.search(r'^version = "([^"]+)"', text, re.M)
-    assert match, "no version in pyproject.toml"
-    return match.group(1)
+    return pyproject()["project"]["version"]
 
 
 def test_server_json_has_the_required_keys(manifest: dict) -> None:
@@ -76,3 +80,36 @@ def test_every_secret_is_flagged_and_has_no_default(manifest: dict) -> None:
 def test_a_license_file_exists() -> None:
     # Registries refuse to list a server without a detectable licence.
     assert (ROOT / "LICENSE").is_file()
+
+
+def test_description_fits_the_registry_limit(manifest: dict) -> None:
+    # The registry schema caps it at 100 characters; the original text had 116
+    # and would have been rejected at publish time.
+    assert 1 <= len(manifest["description"]) <= 100, len(manifest["description"])
+
+
+def test_the_declared_package_is_this_package(manifest: dict) -> None:
+    package = manifest["packages"][0]
+    assert package["registryType"] == "pypi"
+    assert package["identifier"] == pyproject()["project"]["name"]
+
+
+def test_the_runtime_version_matches_the_package() -> None:
+    # __version__ feeds the HTTP User-Agent; it must not drift from pyproject.
+    assert __version__ == project_version()
+
+
+def test_every_declared_env_var_is_one_the_server_reads(manifest: dict) -> None:
+    from openalex_mcp.config import OpenAlexSettings
+
+    read = {field.alias for field in OpenAlexSettings.model_fields.values()}
+    for variable in manifest["packages"][0].get("environmentVariables", []):
+        assert variable["name"] in read, variable["name"]
+
+
+def test_the_author_is_credited_in_the_readme_and_package() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "José Gabriel Huanaco Muñoz" in readme
+    assert "https://github.com/JOSETRA44" in readme
+    authors = [a["name"] for a in pyproject()["project"]["authors"]]
+    assert "José Gabriel Huanaco Muñoz" in authors

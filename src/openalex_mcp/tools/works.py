@@ -4,11 +4,11 @@ from urllib.parse import quote
 
 from mcp.server.fastmcp import FastMCP
 from mcp.shared.exceptions import McpError
-from mcp.types import ErrorData, INTERNAL_ERROR
+from mcp.types import INTERNAL_ERROR, ErrorData
 
 from ..client import OpenAlexClient
 from ..exceptions import OpenAlexAPIError
-from ..formatters import format_works_list, format_work
+from ..formatters import format_work, format_works_list
 
 
 async def search_works(
@@ -43,29 +43,50 @@ async def search_works(
         params["search"] = query
     if filters:
         params["filter"] = filters
-    if sort and sort != "relevance_score:desc" or not query:
-        params["sort"] = sort if sort else "cited_by_count:desc"
-    elif query:
-        params["sort"] = sort
+    params["sort"] = _effective_sort(sort, query)
     raw = await client.request("/works", params)
     return format_works_list(raw, query=query or filters)
 
 
+_RELEVANCE = "relevance_score"
+_FILTER_ONLY_SORT = "cited_by_count:desc"
+
+# External-ID namespaces OpenAlex resolves on /works/<namespace>:<id>.
+_WORK_NAMESPACES = ("pmid", "pmcid", "mag")
+_DOI_PREFIXES = ("https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/", "doi:")
+
+
+def _effective_sort(sort: str, query: str) -> str:
+    """Pick a sort OpenAlex will accept for this request.
+
+    ``relevance_score`` only exists when there is a ``search`` (the bundled
+    filter reference says so), yet it is the default of both the MCP tool and
+    ``openalex search-works``. A filters-only call therefore asked for a sort
+    the API cannot apply. Without a query, fall back to most-cited first.
+    """
+    if not query and (not sort or sort.startswith(_RELEVANCE)):
+        return _FILTER_ONLY_SORT
+    return sort or f"{_RELEVANCE}:desc"
+
+
 def _work_path(identifier: str) -> str:
     ident = identifier.strip()
-    # Normalize DOI → openalex doi: path
-    if ident.startswith("https://doi.org/"):
-        ident = ident[len("https://doi.org/"):]
-    if ident.startswith("http://doi.org/"):
-        ident = ident[len("http://doi.org/"):]
 
-    if ident.startswith("W") and ident[1:].isdigit():
-        return f"/works/{ident}"
     if ident.startswith("https://openalex.org/"):
-        return f"/works/{ident.rsplit('/', 1)[-1]}"
-    if ident.lower().startswith("pmid:"):
-        return f"/works/pmid:{ident[5:]}"
-    # Assume DOI
+        ident = ident.rsplit("/", 1)[-1]
+    if ident[:1] in ("W", "w") and ident[1:].isdigit():
+        return f"/works/W{ident[1:]}"
+
+    namespace, sep, value = ident.partition(":")
+    if sep and namespace.lower() in _WORK_NAMESPACES:
+        return f"/works/{namespace.lower()}:{value.strip()}"
+
+    lowered = ident.lower()
+    for prefix in _DOI_PREFIXES:
+        if lowered.startswith(prefix):
+            ident = ident[len(prefix):].strip()
+            break
+    # Anything else is treated as a bare DOI.
     return f"/works/https://doi.org/{quote(ident, safe='/:@!$&()*+,;=')}"
 
 
@@ -119,7 +140,8 @@ def register_works_tools(mcp: FastMCP, client: OpenAlexClient) -> None:
         name="openalex_get_work",
         description=(
             "Retrieve full metadata for a single scholarly work. Accepts an OpenAlex ID (W-number), "
-            "DOI (bare '10.x/y' or full URL), PubMed ID ('pmid:12345678'), or MAG ID. "
+            "DOI (bare '10.x/y', 'doi:10.x/y' or full URL), PubMed ID ('pmid:12345678'), "
+            "PubMed Central ID ('pmcid:PMC1234567') or MAG ID ('mag:2741809807'). "
             "Returns title, abstract, all authors with affiliations, topics, citation count, "
             "open-access URL, referenced works count, and more."
         ),

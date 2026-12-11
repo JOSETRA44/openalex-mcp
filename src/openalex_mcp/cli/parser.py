@@ -67,7 +67,8 @@ def _global_options() -> argparse.ArgumentParser:
     g.add_argument("--api-key", default=argparse.SUPPRESS,
                    help="OpenAlex API key (overrides OPENALEX_API_KEY)")
     g.add_argument("--email", default=argparse.SUPPRESS,
-                   help="Contact email for the polite pool (overrides OPENALEX_EMAIL)")
+                   help="Contact email sent to OpenAlex as 'mailto' when no API key is set "
+                        "(overrides OPENALEX_EMAIL)")
     # Legacy flag, kept working as a hidden alias for --format json.
     g.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
                    help=argparse.SUPPRESS)
@@ -87,8 +88,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="openalex",
         parents=[common],
         description=(
-            "Query the OpenAlex scholarly database (250M+ works, 300M+ authors, "
-            "100K+ institutions, 250K+ sources) from the terminal."
+            "Search the open OpenAlex scholarly database (papers, authors, citations, "
+            "institutions and journals) from the terminal."
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")

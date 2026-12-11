@@ -26,7 +26,20 @@ class OpenAlexNotFoundError(OpenAlexAPIError):
 
 
 class OpenAlexRateLimitError(OpenAlexAPIError):
-    """Raised on 429 — rate limit exhausted after all retries."""
+    """Raised on 429 — rate limit exhausted, or a wait too long to sit through.
+
+    ``retry_after`` is the number of seconds OpenAlex asked us to wait, when it
+    said; callers can surface it instead of guessing.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int | None = 429,
+        retry_after: float | None = None,
+    ) -> None:
+        super().__init__(message, status_code=status_code)
+        self.retry_after = retry_after
 
 
 class OpenAlexNetworkError(OpenAlexAPIError):

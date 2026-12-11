@@ -28,6 +28,11 @@ from pathlib import Path
 SKILL_SOURCE = "JOSETRA44/openalex-mcp"
 SKILL_NAME = "openalex-researcher"
 
+# The package is not on PyPI, so `uvx openalex-mcp` cannot resolve it — and if
+# someone else ever registered that name, it would run their code instead. Run
+# it straight from this repository until a PyPI release exists.
+PACKAGE_SOURCE = "git+https://github.com/JOSETRA44/openalex-mcp"
+
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -43,25 +48,27 @@ def _is_windows() -> bool:
     return platform.system() == "Windows"
 
 
-def _uvx_command() -> list[str]:
-    if _is_windows():
-        uvx = shutil.which("uvx") or shutil.which("uvx.exe")
-    else:
-        uvx = shutil.which("uvx")
-    if uvx:
-        return [uvx, "openalex-mcp"]
-    scopus = shutil.which("openalex-mcp") or shutil.which("openalex-mcp.exe")
-    if scopus:
-        return [scopus]
-    return ["uvx", "openalex-mcp"]
+def _server_command() -> list[str]:
+    """Command an MCP client should launch.
+
+    An installed ``openalex-mcp`` (``uv tool install`` / ``pipx``) wins: it
+    starts without touching the network. Otherwise uvx builds it from GitHub.
+    """
+    installed = shutil.which("openalex-mcp") or shutil.which("openalex-mcp.exe")
+    if installed:
+        return [installed]
+    uvx = shutil.which("uvx") or (shutil.which("uvx.exe") if _is_windows() else None)
+    return [uvx or "uvx", "--from", PACKAGE_SOURCE, "openalex-mcp"]
 
 
 def _server_block(api_key: str) -> dict:
-    cmd = _uvx_command()
+    cmd = _server_command()
+    # The key is optional; an empty one is left out rather than written as "".
+    env = {"OPENALEX_API_KEY": api_key} if api_key else {}
     return {
         "command": cmd[0],
         "args": cmd[1:],
-        "env": {"OPENALEX_API_KEY": api_key},
+        "env": env,
     }
 
 
@@ -325,13 +332,11 @@ def main() -> None:
 
     api_key = args.key
     if not api_key:
-        print("\nEnter your OpenAlex API key (from https://openalex.org/settings/api):")
-        print("  > Free key — takes 30 seconds to get")
+        print("\nEnter your OpenAlex API key (free, from https://openalex.org/settings/api):")
+        print("  > Optional: press Enter to skip. Without a key OpenAlex allows only a")
+        print("    small daily budget, shared by everyone on your IP address.")
         print("  > Will be stored in MCP config files only, not in this script")
         api_key = input("API key: ").strip()
-        if not api_key:
-            print("No API key provided. Exiting.")
-            sys.exit(1)
 
     install(api_key, selected, dry_run=args.dry_run)
 

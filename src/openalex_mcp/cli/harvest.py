@@ -11,7 +11,8 @@ streams and stays flat in memory regardless of `--max`.
 
 from __future__ import annotations
 
-from typing import Any, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
 
 # OpenAlex refuses per_page above 200 on every entity endpoint.
 PER_PAGE_MAX = 200

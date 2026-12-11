@@ -1,145 +1,98 @@
-# OpenAlex MCP Server & CLI
+# OpenAlex MCP server and CLI: search academic papers, authors and citations
 
 <!-- mcp-name: io.github.JOSETRA44/openalex-mcp -->
 
-Connects any MCP-compatible AI agent — or your terminal — to [OpenAlex](https://openalex.org): the world's largest **free and open** scholarly database with 250+ million works, 300+ million authors, 100,000+ institutions, and billions of citation links.
+[![CI](https://github.com/JOSETRA44/openalex-mcp/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/JOSETRA44/openalex-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![MCP server](https://img.shields.io/badge/MCP-server-blue.svg)](https://modelcontextprotocol.io)
 
-**Works with:** Claude Desktop · Claude Code · Cursor · VS Code Copilot · Windsurf · Zed · any MCP client — or standalone via the [`openalex` CLI](#cli-command-line)
+**openalex-mcp** lets an AI assistant, or you in a terminal, search
+[OpenAlex](https://openalex.org), the free and open index of scholarly research.
+Find papers, look up authors and their citation counts, check journals, and count
+publications by year, country or topic. It is built for literature reviews,
+bibliometrics, and anyone doing research with AI agents.
 
-**No paywall. No institutional access required. CC0 licensed data.**
+It comes as two programs in one Python package:
+
+- **`openalex-mcp`** is a [Model Context Protocol](https://modelcontextprotocol.io)
+  (MCP) server. Claude Desktop, Claude Code, Cursor, VS Code (GitHub Copilot), Windsurf,
+  Zed, Continue and other MCP clients use it to give their AI model nine OpenAlex search tools.
+- **`openalex`** is a command-line tool that calls the same functions. It prints
+  tables, JSON, JSON Lines, CSV or Markdown, so you can use it in scripts and data pipelines.
+
+OpenAlex data is CC0-licensed (public domain). You don't need a subscription or
+institutional access. An API key is optional; see [API key and limits](#api-key-and-limits).
+
+Created and maintained by **José Gabriel Huanaco Muñoz**
+([@JOSETRA44](https://github.com/JOSETRA44)).
+
+> **En español:** servidor MCP y herramienta de línea de comandos para buscar
+> artículos científicos, autores, citas y revistas en OpenAlex desde asistentes de IA
+> (Claude, Cursor, VS Code) o desde la terminal. Útil para revisiones de literatura y
+> bibliometría. Autor: José Gabriel Huanaco Muñoz.
 
 ---
 
-
-[![PyPI](https://img.shields.io/pypi/v/openalex-mcp.svg)](https://pypi.org/project/openalex-mcp/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/JOSETRA44/openalex-mcp/blob/main/LICENSE)
-[![MCP](https://img.shields.io/badge/MCP-server-blue.svg)](https://modelcontextprotocol.io)
-
 ## What you can ask it
 
-| Ask | Tool that answers it |
+| Ask your assistant | Tool that answers it |
 |---|---|
 | "Find recent papers on graph neural networks, most cited first" | `openalex_search_works` |
 | "What's Geoffrey Hinton's h-index and how many papers has he published?" | `openalex_search_authors` → `openalex_get_author` |
 | "Which institutions publish the most on CRISPR?" | `openalex_aggregate_works` |
 | "Give me everything about this DOI" | `openalex_get_work` |
-| "Is this journal open access, and how big is it?" | `openalex_search_sources` |
+| "Is this journal open access?" | `openalex_search_sources` → `openalex_get_source` |
 | "How has output on transformers grown per year since 2017?" | `openalex_aggregate_works` |
 
-No API key needed. Setting `OPENALEX_EMAIL` puts you in OpenAlex's *polite pool*,
-which raises your rate limit — worth doing, takes ten seconds.
-
-## Quickstart (2 minutes)
-
-**1. Get your free API key** at [openalex.org/settings/api](https://openalex.org/settings/api) — takes 30 seconds
-
-**2. Install the server**
-```bash
-pip install openalex-mcp
-```
-
-**3. Add to your AI agent** — copy your client's config from [Configuration](#configuration-by-client) below.
-
 ---
 
-## Prerequisites
+## Install
 
-### Python 3.11+
-```bash
-python --version   # needs 3.11 or higher
-# Install if missing: https://python.org/downloads
-```
+You need **Python 3.11 or newer** and [uv](https://docs.astral.sh/uv/getting-started/installation/)
+(or `pipx`).
 
-### uv (recommended)
-```bash
-# Windows
-winget install astral-sh.uv
+> **Not on PyPI yet.** `pip install openalex-mcp` and `uvx openalex-mcp` will not find
+> this package. Install it from GitHub as shown below.
 
-# macOS / Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
+Install both commands (`openalex` and `openalex-mcp`) on your `PATH`:
 
-> **No uv?** Use `pip install openalex-mcp` instead, then replace `uvx openalex-mcp` in configs with the path from `where openalex-mcp` (Windows) or `which openalex-mcp` (macOS/Linux).
-
----
-
-## Installation Options
-
-One package, two executables: `openalex-mcp` (the MCP server, for AI agents) and
-`openalex` (the [CLI](#cli-command-line), for your terminal). Every option below
-installs both.
-
-### Option A — uvx (recommended for MCP clients)
-```bash
-uvx openalex-mcp          # install and run — uv handles everything
-uv tool upgrade openalex-mcp  # upgrade later
-```
-
-### Option B — pip
-```bash
-pip install openalex-mcp
-which openalex-mcp    # macOS/Linux → /usr/local/bin/openalex-mcp
-where openalex-mcp    # Windows    → C:\Users\YOU\AppData\...
-```
-
-### Option C — One command, straight from GitHub (no PyPI release needed)
-Puts both `openalex` and `openalex-mcp` permanently on your `PATH` — nothing to `cd`
-into, nothing to activate:
 ```bash
 uv tool install git+https://github.com/JOSETRA44/openalex-mcp
-# or, if you use pipx instead of uv:
+# or
 pipx install git+https://github.com/JOSETRA44/openalex-mcp
-```
-Then verify: `openalex --version`. Upgrade later with `uv tool upgrade openalex-mcp` /
-`pipx upgrade openalex-mcp`, or re-run the install command to pick up the latest commit.
 
-### Option D — From source (for contributing)
+openalex --version          # check it worked
+```
+
+Upgrade later with `uv tool upgrade openalex-mcp` (or `pipx upgrade openalex-mcp`).
+
+If you'd rather not install anything, `uvx` can run the server straight from GitHub.
+The client configs below do exactly that:
+
 ```bash
-git clone https://github.com/JOSETRA44/openalex-mcp.git
-cd openalex-mcp
-uv sync                # installs openalex + openalex-mcp into .venv/
-cp .env.example .env   # edit .env with your key
-uv run openalex-mcp    # run the MCP server directly
-.venv/bin/openalex --help   # or .venv\Scripts\openalex.exe --help on Windows
+uvx --from git+https://github.com/JOSETRA44/openalex-mcp openalex-mcp
 ```
-Prefer the CLI on your global `PATH` while developing? `uv tool install --editable .`
-installs it globally and keeps tracking your source edits live — no reinstall needed
-after each change.
+
+That command starts an MCP server, which waits silently for a client on stdin. That's
+normal: press Ctrl+C to stop it.
 
 ---
 
-## Environment Variables
+## Connect it to your AI client
 
-| Variable | Required | Default | Description |
-|----------|:--------:|---------|-------------|
-| `OPENALEX_API_KEY` | Recommended | — | Free API key from [openalex.org/settings/api](https://openalex.org/settings/api) |
-| `OPENALEX_EMAIL` | Alt to key | — | Your email — uses the "polite pool" (slower but free, no key) |
-| `OPENALEX_CACHE_TTL` | No | `300` | Response cache duration in seconds (0 = disabled) |
-| `OPENALEX_MAX_RETRIES` | No | `3` | Retries on rate-limit errors |
-| `LOG_LEVEL` | No | `INFO` | `DEBUG` · `INFO` · `WARNING` · `ERROR` |
+Every client below launches the same command. If you installed with `uv tool install`,
+you can replace `uvx` + `args` with `"command": "openalex-mcp"` and no args. Use the full
+path from `which openalex-mcp` (or `where openalex-mcp` on Windows) if the client can't
+find it. The `env` block is optional; leave it out if you don't have an API key.
 
-> Either `OPENALEX_API_KEY` or `OPENALEX_EMAIL` is required. The API key gives 10× more daily quota ($1/day free).
-
----
-
-## Configuration by Client
-
-Replace `YOUR_API_KEY_HERE` with your actual key in all configs below.
-
----
-
-### Claude Desktop
-
-**Config file:**
-- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
-- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+### Claude Desktop, Cursor, Windsurf (`mcpServers` format)
 
 ```json
 {
   "mcpServers": {
     "openalex": {
       "command": "uvx",
-      "args": ["openalex-mcp"],
+      "args": ["--from", "git+https://github.com/JOSETRA44/openalex-mcp", "openalex-mcp"],
       "env": {
         "OPENALEX_API_KEY": "YOUR_API_KEY_HERE"
       }
@@ -148,78 +101,18 @@ Replace `YOUR_API_KEY_HERE` with your actual key in all configs below.
 }
 ```
 
-Restart Claude Desktop after saving. You'll see a hammer icon (🔨) confirming tools are loaded.
+| Client | Config file |
+|---|---|
+| Claude Desktop | macOS `~/Library/Application Support/Claude/claude_desktop_config.json` · Windows `%APPDATA%\Claude\claude_desktop_config.json` |
+| Claude Code | `.mcp.json` in your project root (check with `/mcp`) |
+| Cursor | `.cursor/mcp.json` in the project, or the global `mcp.json` |
+| Windsurf | macOS/Linux `~/.codeium/windsurf/mcp_config.json` · Windows `%APPDATA%\Codeium\windsurf\mcp_config.json` |
 
----
+Restart the client after editing its config.
 
-### Claude Code (CLI)
+### VS Code (GitHub Copilot)
 
-Add to your project's `.mcp.json` in the repo root:
-
-```json
-{
-  "mcpServers": {
-    "openalex": {
-      "command": "uvx",
-      "args": ["openalex-mcp"],
-      "env": {
-        "OPENALEX_API_KEY": "YOUR_API_KEY_HERE"
-      }
-    }
-  }
-}
-```
-
-Or from source (local development):
-
-```json
-{
-  "mcpServers": {
-    "openalex": {
-      "command": "uv",
-      "args": [
-        "--directory", "/absolute/path/to/openalex-mcp",
-        "run", "openalex-mcp"
-      ],
-      "env": {
-        "OPENALEX_API_KEY": "YOUR_API_KEY_HERE"
-      }
-    }
-  }
-}
-```
-
-Verify with `/mcp` in the Claude Code prompt — you should see `openalex` with 9 tools.
-
----
-
-### Cursor
-
-**Config file:** `.cursor/mcp.json` in project root, or globally:
-- Windows: `%APPDATA%\Cursor\User\globalStorage\cursor.mcp\mcp.json`
-- macOS: `~/Library/Application Support/Cursor/User/globalStorage/cursor.mcp/mcp.json`
-
-```json
-{
-  "mcpServers": {
-    "openalex": {
-      "command": "uvx",
-      "args": ["openalex-mcp"],
-      "env": {
-        "OPENALEX_API_KEY": "YOUR_API_KEY_HERE"
-      }
-    }
-  }
-}
-```
-
-**Settings → Features → MCP** → toggle on → reload window.
-
----
-
-### VS Code + GitHub Copilot
-
-Create `.vscode/mcp.json` in your workspace:
+`.vscode/mcp.json` in your workspace:
 
 ```json
 {
@@ -227,44 +120,16 @@ Create `.vscode/mcp.json` in your workspace:
     "openalex": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["openalex-mcp"],
-      "env": {
-        "OPENALEX_API_KEY": "YOUR_API_KEY_HERE"
-      }
+      "args": ["--from", "git+https://github.com/JOSETRA44/openalex-mcp", "openalex-mcp"],
+      "env": { "OPENALEX_API_KEY": "YOUR_API_KEY_HERE" }
     }
   }
 }
 ```
-
-**Ctrl+Shift+P** → `GitHub Copilot: Configure MCP`
-
----
-
-### Windsurf
-
-**Config file:**
-- Windows: `%APPDATA%\Codeium\windsurf\mcp_config.json`
-- macOS: `~/.codeium/windsurf/mcp_config.json`
-
-```json
-{
-  "mcpServers": {
-    "openalex": {
-      "command": "uvx",
-      "args": ["openalex-mcp"],
-      "env": {
-        "OPENALEX_API_KEY": "YOUR_API_KEY_HERE"
-      }
-    }
-  }
-}
-```
-
----
 
 ### Zed
 
-Edit `~/.config/zed/settings.json`:
+`~/.config/zed/settings.json`:
 
 ```json
 {
@@ -272,349 +137,141 @@ Edit `~/.config/zed/settings.json`:
     "openalex": {
       "command": {
         "path": "uvx",
-        "args": ["openalex-mcp"],
-        "env": {
-          "OPENALEX_API_KEY": "YOUR_API_KEY_HERE"
-        }
+        "args": ["--from", "git+https://github.com/JOSETRA44/openalex-mcp", "openalex-mcp"],
+        "env": { "OPENALEX_API_KEY": "YOUR_API_KEY_HERE" }
       }
     }
   }
 }
 ```
 
----
+### Continue
 
-### Continue.dev
-
-Edit `.continue/config.yaml`:
+`.continue/config.yaml`:
 
 ```yaml
 mcpServers:
   - name: openalex
     command: uvx
-    args:
-      - openalex-mcp
+    args: ["--from", "git+https://github.com/JOSETRA44/openalex-mcp", "openalex-mcp"]
     env:
       OPENALEX_API_KEY: "YOUR_API_KEY_HERE"
 ```
 
----
+### Automatic setup
 
-### Any other MCP client (generic stdio)
-
-```
-command: uvx
-args:    ["openalex-mcp"]
-env:     OPENALEX_API_KEY=YOUR_API_KEY_HERE
-```
-
----
-
-## Automated Setup Script
-
-Auto-detect your installed clients and configure them:
+From a clone of this repository, `setup_mcp.py` detects Claude Desktop, Cursor, Windsurf
+and VS Code, backs up their config files and adds the `openalex` entry:
 
 ```bash
-# Interactive
-python setup_mcp.py
-
-# Non-interactive — configure all detected clients
-python setup_mcp.py --key YOUR_API_KEY_HERE --yes
-
-# Preview without writing files
-python setup_mcp.py --key YOUR_API_KEY_HERE --dry-run --yes
-
-# Show detected clients only
-python setup_mcp.py --list
-
-# Also install the openalex-researcher agent skill (needs Node.js/npm)
-python setup_mcp.py --key YOUR_API_KEY_HERE --yes --with-skill
+python setup_mcp.py                      # interactive; the API key is optional
+python setup_mcp.py --list               # only show detected clients
+python setup_mcp.py --key YOUR_KEY --yes --dry-run   # preview without writing
+python setup_mcp.py --key YOUR_KEY --yes --with-skill  # also install the agent skill (needs npx)
 ```
-
-The script backs up existing config files before modifying them. It also offers
-(interactively, or via `--with-skill`/`--no-skill`) to install the
-[`openalex-researcher` agent skill](#agent-skill) via `npx skills` — a separate,
-explicit step since it touches the network and your agent's skills directory.
 
 ---
 
-## Available Tools (9 total)
+## API key and limits
+
+OpenAlex answers requests without a key. But keyless requests share a small daily
+budget per IP address, and a **free** key from
+[openalex.org/settings/api](https://openalex.org/settings/api) gives you a much larger
+one. Current numbers are on OpenAlex's
+[authentication and pricing page](https://developers.openalex.org/guides/authentication).
+
+When you have no key, the server and CLI print a one-line warning to stderr and keep
+working. When OpenAlex rate-limits a request, short waits are retried automatically.
+If the daily budget is used up, the request fails at once with a message that says
+when the budget resets, rather than waiting for hours. The CLI exits with code 5 in
+that case.
+
+The key is sent in an `Authorization` header, never in the URL, so it doesn't end up
+in logs. See [SECURITY.md](SECURITY.md).
+
+### Environment variables
+
+| Variable | Default | What it does |
+|---|---|---|
+| `OPENALEX_API_KEY` | none | Your free OpenAlex API key. Optional but recommended. |
+| `OPENALEX_EMAIL` | none | Contact address sent to OpenAlex as `mailto` when no key is set. |
+| `OPENALEX_CACHE_TTL` | `300` | How long responses are cached, in seconds (`0` turns the cache off). |
+| `OPENALEX_MAX_RETRIES` | `3` | Retries after a short rate-limit wait (0–10). |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR`. |
+
+They can also go in a `.env` file in the directory you run from (see `.env.example`).
+
+---
+
+## MCP tools
 
 | Tool | What it does |
-|------|-------------|
-| `openalex_search_works` | Keyword + filter search over 250M+ scholarly works |
-| `openalex_get_work` | Full metadata for one work (by OpenAlex ID, DOI, or PubMed ID) |
-| `openalex_search_authors` | Find researchers by name, institution, ORCID, or metrics |
-| `openalex_get_author` | Author profile: h-index, i10-index, citations by year, topics |
-| `openalex_search_institutions` | Search universities and research organizations by name/country |
+|---|---|
+| `openalex_search_works` | Search papers, books, datasets and preprints by keyword and filters |
+| `openalex_get_work` | Full record for one work, by OpenAlex ID, DOI, PubMed ID, PMCID or MAG ID |
+| `openalex_search_authors` | Find researchers by name, institution, ORCID or metrics |
+| `openalex_get_author` | Author profile: h-index, i10-index, citations per year, topics |
+| `openalex_search_institutions` | Find universities and research organisations, optionally by country |
 | `openalex_get_institution` | Institution details: country, type, h-index, top topics |
-| `openalex_search_sources` | Search journals, conferences, and repositories |
-| `openalex_get_source` | Source details: ISSN, publisher, OA status, h-index |
-| `openalex_aggregate_works` | Group/count works by year, type, country, topic, etc. |
+| `openalex_search_sources` | Find journals, conferences and repositories |
+| `openalex_get_source` | Journal details by OpenAlex ID or ISSN: publisher, open-access status, h-index |
+| `openalex_aggregate_works` | Count works grouped by year, type, language, country, institution, topic or journal |
 
-### MCP Resource
+The server also exposes one resource, `openalex://filter-reference`, which holds the
+OpenAlex filter syntax with examples.
 
-| Resource | Contents |
-|----------|----------|
-| `openalex://filter-reference` | Complete filter syntax: 100+ field codes, operators, and examples |
+To inspect it interactively:
+
+```bash
+npx @modelcontextprotocol/inspector uvx --from git+https://github.com/JOSETRA44/openalex-mcp openalex-mcp
+```
 
 ---
 
-## CLI (Command Line)
-
-This package also installs an `openalex` command — a standalone terminal client for OpenAlex, no MCP client required. Every subcommand calls the exact same tool functions the MCP server uses (`src/openalex_mcp/tools/*.py`), so results match 1:1.
-
-### Install
-```bash
-uv tool install git+https://github.com/JOSETRA44/openalex-mcp   # one command, global PATH — see Installation Options
-openalex --help                 # confirm it's on your PATH
-```
-`pip install openalex-mcp` and `uv sync` (from a source checkout) also install it — see [Installation Options](#installation-options) for every method.
-
-### Commands
-
-| Command | Mirrors | What it does |
-|---------|---------|---------------|
-| `openalex search-works <query>` | `openalex_search_works` | Search works |
-| `openalex get-work <id>` | `openalex_get_work` | Full work metadata |
-| `openalex search-authors <query>` | `openalex_search_authors` | Search researchers |
-| `openalex get-author <id>` | `openalex_get_author` | Full author profile |
-| `openalex search-institutions <query>` | `openalex_search_institutions` | Search institutions |
-| `openalex get-institution <id>` | `openalex_get_institution` | Full institution details |
-| `openalex search-sources <query>` | `openalex_search_sources` | Search journals/venues |
-| `openalex get-source <id>` | `openalex_get_source` | Full source details |
-| `openalex aggregate-works <group_by>` | `openalex_aggregate_works` | Group/count works |
-| `openalex filter-guide` | `openalex://filter-reference` | Print the filter syntax reference |
-| `openalex config` | — | Show resolved settings; `--test` makes a live request to confirm your key/email works |
-| `openalex completion {bash,zsh,powershell}` | — | Print a shell tab-completion script |
-
-Run `openalex <command> --help` for that command's flags. Global flags on every command:
-- `--json` — raw machine-readable output instead of a table (pipe into `jq`, script it)
-- `-o, --output FILE` — write output to a file instead of stdout
-- `--api-key` / `--email` — override `.env` for a single call
+## Command-line tool (`openalex`)
 
 ```bash
-openalex search-works "federated learning privacy" -f "publication_year:>2021,type:article" -s "cited_by_count:desc"
+openalex search-works "federated learning privacy" --filters "publication_year:>2021,type:article" -s cited_by_count:desc
 openalex get-work 10.1038/s41586-021-03819-2
-openalex search-authors "Geoffrey Hinton"
-openalex aggregate-works publication_year -f "institutions.id:I865918315" --json | jq '.groups[0]'
-openalex config --test                       # confirm your API key actually works
-eval "$(openalex completion bash)"           # tab-completion in your current shell
+openalex search-authors "Geoffrey Hinton" -n 5
+openalex search-institutions "San Agustin" -c PE
+openalex search-sources "bioinformatics" --oa -t journal
+openalex get-source 0028-0836                      # by ISSN
+openalex aggregate-works publication_year --query "machine learning" --filters type:article
+openalex filter-guide                              # the full filter syntax
+openalex config --test                             # show settings, make one live request
 ```
 
-Auth and settings come from the same environment variables as the MCP server — see [Environment Variables](#environment-variables).
+| Command | What it does |
+|---|---|
+| `search-works [query]` | Search works. `--filters`, `-s/--sort`, `-n/--per-page`, `-p/--page`, `--all --max N` |
+| `get-work <id>` | One work by OpenAlex ID, DOI, `pmid:`, `pmcid:` or `mag:` |
+| `search-authors [query]` | Search researchers. `--filters`, `-s`, `-n`, `--all` |
+| `get-author <id>` | One author by OpenAlex ID or ORCID |
+| `search-institutions [query]` | `-c/--country`, `-t/--type`, `-n`, `--all` |
+| `get-institution <id>` | One institution by OpenAlex ID or ROR URL |
+| `search-sources [query]` | `--filters`, `-t/--type`, `--oa`/`--no-oa`, `-n`, `--all` |
+| `get-source <id>` | One source by OpenAlex ID or ISSN |
+| `aggregate-works <field>` | Group counts; `--filters`, `--query` |
+| `filter-guide` | Print the filter syntax reference |
+| `describe [command]` | Machine-readable manifest of every command, for agents |
+| `cache {stats,clear,path}` | Inspect or clear the on-disk cache |
+| `config [--test]` | Show resolved settings; `--test` makes one live request |
+| `completion {bash,zsh,powershell}` | Print a shell completion script |
 
----
+Options that work on every command:
 
-## Agent Skill
+- `-f, --format {table,json,jsonl,csv,md}`: output format (default `table`)
+- `-o, --output FILE`: write to a file instead of stdout
+- `-q, --quiet`: no progress notes on stderr
+- `--refresh` refetches and rewrites the cache; `--no-cache` skips it
+- `--api-key`, `--email`: override the environment for one call
+- `--no-color`: plain output (`NO_COLOR` is honoured too)
 
-A ready-made [Agent Skill](https://www.anthropic.com/news/skills) lives at
-[`skills/openalex-researcher/`](skills/openalex-researcher/SKILL.md) — it teaches any
-skill-aware agent (Claude Code, Claude.ai, etc.) the tool-selection logic, filter
-patterns, and output shapes for OpenAlex, and works whether the agent has the MCP
-server connected (uses the `openalex_*` tools) or not (falls back to the `openalex` CLI
-via Bash — see `skills/openalex-researcher/references/cli-usage.md`).
+### Output for scripts and agents
 
-```bash
-# Install with the skills CLI (https://github.com/vercel-labs/skills)
-npx skills add JOSETRA44/openalex-mcp --skill openalex-researcher
-
-# Or let setup_mcp.py offer it alongside MCP client configuration
-python setup_mcp.py --key YOUR_API_KEY_HERE --yes --with-skill
-```
-
----
-
-## Example Queries
-
-```python
-# Find recent papers on a topic
-openalex_search_works(
-    query="federated learning privacy",
-    filters="publication_year:>2021,type:article",
-    sort="cited_by_count:desc"
-)
-
-# Get full paper details by DOI
-openalex_get_work("10.1038/s41586-021-03819-2")
-
-# Find an author and get their profile
-openalex_search_authors(query="Geoffrey Hinton")
-openalex_get_author("A2208157607")
-
-# Find an institution, then see its recent output
-openalex_search_institutions(query="UNAM", country_code="MX")
-openalex_search_works(
-    filters="institutions.id:I865918315,publication_year:>2020",
-    sort="cited_by_count:desc"
-)
-
-# Annual publication trend for a topic
-openalex_aggregate_works(
-    group_by="publication_year",
-    filters="type:article",
-    query="machine learning"
-)
-
-# Find open-access journals in a field
-openalex_search_sources(
-    query="bioinformatics",
-    is_oa=True,
-    source_type="journal"
-)
-```
-
----
-
-## Filter Quick Reference
-
-| Pattern | Example |
-|---------|---------|
-| Year range | `publication_year:2020-2024` |
-| Newer than | `publication_year:>2021` |
-| Work type | `type:article` · `type:preprint` · `type:book` |
-| Open access only | `open_access.is_oa:true` |
-| Highly cited | `cited_by_count:>100` |
-| By institution | `institutions.id:I97018004` |
-| By country | `institutions.country_code:US` |
-| In a journal | `primary_location.source.id:S137773608` |
-| By language | `language:en` · `language:es` · `language:zh` |
-| Papers citing a work | `cites:W2741809807` |
-| Has DOI | `has_doi:true` |
-| Has abstract | `has_abstract:true` |
-
-For the full filter reference, read the `openalex://filter-reference` resource or see [developers.openalex.org](https://developers.openalex.org).
-
----
-
-## Rate Limits & Quotas
-
-| Auth method | Daily budget | Calls/second |
-|-------------|:-----------:|:------------:|
-| API key (free) | $1.00/day | ~10 |
-| Email (polite pool) | $0.10/day | ~3 |
-| No auth | $0.10/day | ~1 |
-
-The server tracks rate-limit headers and automatically sleeps when the quota is low.
-
-**Action costs (free tier):**
-| Action | Daily allowance |
-|--------|:--------------:|
-| Get single entity (by ID/DOI) | Unlimited |
-| List + filter | 10,000 calls / 1M results |
-| Full-text search | 1,000 calls / 100K results |
-
-> **Tip:** Use `openalex_get_work` (unlimited) for single-record lookups rather than search.
-
----
-
-## Verify It's Working
-
-### MCP Inspector (interactive UI)
-```bash
-npx @modelcontextprotocol/inspector uvx openalex-mcp
-```
-Open the URL, click **Connect**, **List Tools** — you should see all 9 tools.
-
-### Quick smoke test
-```bash
-echo "" | OPENALEX_API_KEY=your_key uvx openalex-mcp
-# Should start without errors, then exit when stdin closes
-```
-
-### Run unit tests (source install)
-```bash
-uv sync --group dev
-uv run pytest tests/ -v
-# Expected: all passed (no network required)
-```
-
----
-
-## Troubleshooting
-
-### "Configuration error: Set OPENALEX_API_KEY..."
-Add `OPENALEX_API_KEY` to your MCP client's `env` block. Get a free key at [openalex.org/settings/api](https://openalex.org/settings/api).
-
-### "command not found: uvx"
-Install uv: [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/)
-
-### 401 error
-API key is invalid. Regenerate at [openalex.org/settings/api](https://openalex.org/settings/api).
-
-### 404 error on a work/author/institution
-The identifier may be wrong. Try looking up the entity with a search tool first, then use the returned `openalex_id`.
-
-### "uvx openalex-mcp" slow on first run
-uv is downloading and caching the package — subsequent starts are instant (~0.2s).
-
-### Tools appear but return empty results
-Broaden your query: remove `publication_year` filters, or try `query=` instead of `filters=`.
-
----
-
-## vs. Scopus / Web of Science
-
-| | OpenAlex | Scopus | Web of Science |
-|--|:-------:|:------:|:--------------:|
-| Cost | **Free** | Subscription | Subscription |
-| Coverage | 250M+ works | 90M works | 170M works |
-| Open data | **CC0** | Proprietary | Proprietary |
-| API quota | 10K calls/day | 20K/week | Limited |
-| Non-English | **Excellent** | Good | Fair |
-| Full-text links | Yes | Partial | Partial |
-
----
-
-## Project Structure
-
-```
-openalex-mcp/
-├── src/openalex_mcp/
-│   ├── server.py           # FastMCP entry point (registers tools as MCP tools)
-│   ├── cli.py              # `openalex` CLI entry point (calls the same tool functions)
-│   ├── cli_output.py       # Human-readable table/detail rendering for the CLI
-│   ├── completion.py       # Shell completion script generators (bash/zsh/powershell)
-│   ├── config.py           # Env var configuration (pydantic-settings)
-│   ├── client.py           # Async HTTP client + TTL cache + rate limiting
-│   ├── exceptions.py       # Error hierarchy
-│   ├── formatters.py       # Raw OpenAlex JSON → clean AI-friendly dicts
-│   ├── tools/              # Core tool functions, shared by server.py and cli.py
-│   └── resources/          # openalex://filter-reference static resource
-├── skills/openalex-researcher/   # Agent skill (npx skills add JOSETRA44/openalex-mcp --skill openalex-researcher)
-│   ├── SKILL.md
-│   └── references/         # Filter syntax, workflows, output reference, CLI usage
-├── tests/                  # Unit tests (no network required)
-├── setup_mcp.py            # Automated config installer (MCP clients + optional agent skill)
-├── .env.example            # Environment variable template
-└── pyproject.toml          # Package definition (openalex-mcp + openalex entry points)
-```
-
----
-
-## CLI for agents
-
-250M+ scholarly works with no API key required — the widest free net to cast first.
-
-This CLI follows [`ARSENAL-SPEC.md`](../ARSENAL-SPEC.md), the contract every research
-tool in this workspace shares: an agent that can drive one can drive all of them.
-
-### Discover it without reading this file
-
-```bash
-openalex describe --json          # every command, argument, row field and example
-openalex describe <command> --json
-```
-
-The manifest is derived from the parser itself, so it cannot drift out of date.
-
-### Output
-
-`-f, --format` accepts `table`, `json`, `jsonl`, `csv`, `md`; `-o FILE` writes to a file; `-q` silences notes.
-**Data goes to stdout, notes and progress to stderr** — piping to `jq` always yields
-parseable JSON.
-
-`--format json` returns the standard envelope:
+Data goes to stdout; notes and progress go to stderr, so `openalex ... -f json | jq`
+always gets valid JSON. `-f json` returns one envelope:
 
 ```json
 {
@@ -630,74 +287,128 @@ parseable JSON.
 }
 ```
 
-`count` always equals `len(rows)`. An empty result is exit 0, not an error. Failures
-return an error envelope carrying `error.code`, `error.message` and an actionable
-`error.hint`, printed to stdout in machine formats so a pipeline can inspect it.
+`count` always equals the number of `rows`. An empty result is a success (exit 0).
+A failure returns `"ok": false` with `error.code`, `error.message` and `error.hint`.
 
-### Exit codes
-
-| Code | Meaning |
+| Exit code | Meaning |
 |---|---|
 | 0 | ok |
-| 1 | api |
-| 2 | usage |
-| 3 | not_found |
-| 4 | auth |
-| 5 | rate_limit |
+| 1 | API error |
+| 2 | usage error |
+| 3 | not found |
+| 4 | authentication |
+| 5 | rate limit / daily budget used up |
 | 6 | network |
+
+`openalex describe --json` lists every command, argument, output field and example.
+It is generated from the argument parser, so it always matches the real commands.
+
+### Harvesting large result sets
+
+`--all` pages through results with OpenAlex cursor pagination, up to `--max` rows
+(default 1000). With `-f jsonl` or `-f csv` the rows are streamed as they arrive:
+
+```bash
+openalex search-works "graph neural networks" --all --max 500 -f jsonl > gnn.jsonl
+openalex search-works --filters "publication_year:2024,type:article" --all --max 2000 -f csv -o works.csv
+```
 
 ### Cache
 
-Results are cached on disk and survive between invocations, so a repeated query is
-instant. `--refresh` refetches and rewrites; `--no-cache` skips it entirely; the
-envelope reports `cached`.
+The CLI caches successful responses on disk for `OPENALEX_CACHE_TTL` seconds (5 minutes
+by default), so repeating a query is instant. The MCP server keeps the same cache in
+memory. API keys are never part of a cache entry.
 
 ```bash
-openalex cache stats -f json
+openalex cache stats
 openalex cache clear
 ```
 
-### Recipes
+---
+
+## Agent skill
+
+[`skills/openalex-researcher/`](skills/openalex-researcher/SKILL.md) is an
+[Agent Skill](https://www.anthropic.com/news/skills). It teaches skill-aware agents
+which OpenAlex tool to use, filter patterns and output shapes. It works with the MCP
+tools when the server is connected, and falls back to the `openalex` CLI otherwise.
 
 ```bash
-openalex search-works 'graph neural networks' -f jsonl --all --max 500
-openalex search-works --filters 'publication_year:2024,type:article' -n 200 -f csv -o works.csv
-openalex get-work 10.1038/s41586-021-03819-2 -f json
-openalex get-work W2741809807 -f md
-openalex search-authors 'Geoffrey Hinton' -n 5 -f json
+npx skills add JOSETRA44/openalex-mcp --skill openalex-researcher
 ```
 
-Or through the workspace-wide entry point: `arsenal run openalex <command> ...`,
-and `arsenal doctor openalex --live` to check this CLI still honours the contract.
+---
 
 ## Troubleshooting
 
-**`openalex: command not found` after installing**
-`uv tool install` puts binaries in `~/.local/bin`. Add it to your `PATH`, or use
-`uvx openalex-mcp` which needs no install at all.
+**`openalex: command not found` after installing.** `uv tool install` puts commands in
+`~/.local/bin`. Add it to your `PATH` (`uv tool update-shell` does this), or use the
+`uvx --from ...` form.
 
-**The MCP server starts and then just sits there**
-That is correct. An stdio MCP server waits on stdin for its client; it is not
-hung. Run it through your MCP client, not directly in a terminal.
+**The client shows no tools.** Check the command in its config by running it in a
+terminal. It should start and wait silently; an error there is the real problem.
+GUI apps such as Claude Desktop may not see your shell's `PATH`; use the full path to
+`uvx` or `openalex-mcp`.
 
-**`429 Too Many Requests`**
-You are in the anonymous pool. Set `OPENALEX_EMAIL` to your real address to join
-the polite pool. The CLI reports this as exit code 5.
+**"rate limit reached; it resets in about …"** The daily budget for your IP address is
+used up. Wait until the time shown, or set a free `OPENALEX_API_KEY`.
 
-**Results seem stale**
-Responses are cached on disk between runs. Use `--refresh` to refetch, or
-`openalex cache clear` to wipe it.
+**401 / 403.** The API key is wrong or revoked. Make a new one at
+[openalex.org/settings/api](https://openalex.org/settings/api).
+
+**404 on a work, author or journal.** The identifier wasn't found. Search for the entity
+first and use the `openalex_id` it returns.
+
+**Results look stale.** Use `--refresh`, or `openalex cache clear`.
+
+---
+
+## Development
+
+```bash
+git clone https://github.com/JOSETRA44/openalex-mcp
+cd openalex-mcp
+uv sync --locked          # exact versions from uv.lock, including dev tools
+uv run pytest             # test suite, no network needed
+uv run ruff check .       # lint
+uv run mypy               # type-check
+```
+
+CI runs the same checks on every push and pull request, on Python 3.11 to 3.13 and on
+Windows. It also builds the package, smoke-tests the installed wheel, and validates
+`server.json` against the MCP registry schema. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+```
+openalex-mcp/
+├── src/openalex_mcp/
+│   ├── server.py        # MCP server (FastMCP, stdio)
+│   ├── cli/             # `openalex` CLI: parser, rendering, exit codes, harvesting
+│   ├── tools/           # search/get/aggregate functions shared by server and CLI
+│   ├── client.py        # async HTTP client: auth header, cache, rate-limit handling
+│   ├── cache.py         # in-memory and on-disk cache backends
+│   ├── formatters.py    # raw OpenAlex JSON → compact dicts
+│   ├── config.py        # environment variables (pydantic-settings)
+│   └── resources/       # openalex://filter-reference
+├── skills/openalex-researcher/   # agent skill
+├── scripts/smoke_test_installed.py
+├── tests/
+├── setup_mcp.py         # configures MCP clients automatically
+└── server.json          # metadata for the official MCP registry
+```
 
 ## Documentation
 
-| Document | What's in it |
+| Document | Contents |
 |---|---|
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Dev setup, the CLI contract, how to run the tests |
-| [`SECURITY.md`](SECURITY.md) | What this server sends and where; how to report a vulnerability |
-| [`server.json`](server.json) | Registry metadata for the official MCP registry |
-| [`../ARSENAL-SPEC.md`](../ARSENAL-SPEC.md) | The CLI contract shared by every research server here |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development setup, CLI conventions, tests |
+| [SECURITY.md](SECURITY.md) | What is sent where; how to report a vulnerability |
 
-## Licence
+## Author and licence
 
-MIT — see [`LICENSE`](LICENSE).
+Created and maintained by **José Gabriel Huanaco Muñoz**,
+[@JOSETRA44](https://github.com/JOSETRA44) on GitHub. Issues and pull requests are
+welcome at [github.com/JOSETRA44/openalex-mcp](https://github.com/JOSETRA44/openalex-mcp/issues).
+
+MIT licence. See [LICENSE](LICENSE). OpenAlex data is provided by
+[OurResearch](https://openalex.org) under CC0.

@@ -9,7 +9,8 @@ import json
 import os
 import shutil
 import sys
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 _COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 
@@ -59,20 +60,20 @@ def _table(rows: list[dict], columns: list[tuple[str, str, int]]) -> None:
     widths = [w for _, _, w in columns[:-1]] + [last_width]
     headers = [h for h, _, _ in columns]
 
-    header_line = "  ".join(h.ljust(w) for h, w in zip(headers, widths))
+    header_line = "  ".join(h.ljust(w) for h, w in zip(headers, widths, strict=True))
     print(f"{BOLD}{header_line}{RESET}")
     print(DIM + "-" * min(term_width, len(header_line)) + RESET)
 
     for row in rows:
         cells = []
-        for (header, key, _), width in zip(columns, widths):
+        for (_header, key, _), width in zip(columns, widths, strict=True):
             value = row.get(key)
             text = "" if value is None else str(value)
             cells.append(_truncate(text, width).ljust(width))
         print("  ".join(cells))
 
 
-def _kv_block(data: dict, skip: set[str] = frozenset()) -> None:
+def _kv_block(data: dict, skip: frozenset[str] | set[str] = frozenset()) -> None:
     for key, value in data.items():
         if key in skip or value is None:
             continue

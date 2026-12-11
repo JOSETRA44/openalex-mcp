@@ -2,29 +2,28 @@
 
 import logging
 import sys
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
-from .config import get_settings
 from .client import OpenAlexClient
+from .config import get_settings
 from .exceptions import OpenAlexConfigError
+from .resources import register_resources
 from .tools import (
-    register_works_tools,
+    register_aggregate_tools,
     register_authors_tools,
     register_institutions_tools,
     register_sources_tools,
-    register_aggregate_tools,
+    register_works_tools,
 )
-from .resources import register_resources
 
 _INSTRUCTIONS = """
-You have access to OpenAlex, the world's largest open scholarly database with 250+ million works,
-300+ million authors, 100,000+ institutions, 250,000+ sources, and billions of citation links.
-
-All data is freely available (CC0) — no paywall, no institutional access required.
+You have access to OpenAlex, an open index of scholarly works (papers, books, datasets,
+preprints), their authors, institutions, sources (journals, repositories) and the citation
+links between them. The data is CC0-licensed; no subscription or institutional access needed.
 
 ## Tools available
 - openalex_search_works     — keyword + filter search over scholarly works
@@ -38,7 +37,7 @@ All data is freely available (CC0) — no paywall, no institutional access requi
 - openalex_aggregate_works  — count/group works by year, type, country, topic, etc.
 
 ## Resource available
-- openalex://filter-reference — complete filter syntax guide with 100+ examples
+- openalex://filter-reference — filter syntax guide with examples
 
 ## Typical workflows
 1. Literature search: openalex_search_works(query="...", filters="publication_year:>2020")
