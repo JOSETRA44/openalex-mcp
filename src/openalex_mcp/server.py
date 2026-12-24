@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
+from . import __version__
 from .client import OpenAlexClient
 from .config import get_settings
 from .exceptions import OpenAlexConfigError
@@ -79,6 +80,10 @@ def create_app() -> FastMCP:
         instructions=_INSTRUCTIONS,
         lifespan=lifespan,
     )
+
+    # FastMCP has no `version` parameter: left alone, the handshake falls back to
+    # the installed `mcp` SDK's version. __version__ is the single source.
+    mcp._mcp_server.version = __version__
 
     register_works_tools(mcp, client)
     register_authors_tools(mcp, client)
