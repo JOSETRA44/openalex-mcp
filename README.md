@@ -51,27 +51,27 @@ Created and maintained by **José Gabriel Huanaco Muñoz**
 You need **Python 3.11 or newer** and [uv](https://docs.astral.sh/uv/getting-started/installation/)
 (or `pipx`).
 
-> **Not on PyPI yet.** `pip install openalex-mcp` and `uvx openalex-mcp` will not find
-> this package. Install it from GitHub as shown below.
-
 Install both commands (`openalex` and `openalex-mcp`) on your `PATH`:
 
 ```bash
-uv tool install git+https://github.com/JOSETRA44/openalex-mcp
+uv tool install openalex-mcp
 # or
-pipx install git+https://github.com/JOSETRA44/openalex-mcp
+pipx install openalex-mcp
 
 openalex --version          # check it worked
 ```
 
 Upgrade later with `uv tool upgrade openalex-mcp` (or `pipx upgrade openalex-mcp`).
 
-If you'd rather not install anything, `uvx` can run the server straight from GitHub.
+If you'd rather not install anything, `uvx` downloads and runs the server on demand.
 The client configs below do exactly that:
 
 ```bash
-uvx --from git+https://github.com/JOSETRA44/openalex-mcp openalex-mcp
+uvx openalex-mcp
 ```
+
+To try the unreleased code on the default branch instead, point either tool at GitHub:
+`uv tool install git+https://github.com/JOSETRA44/openalex-mcp`.
 
 That command starts an MCP server, which waits silently for a client on stdin. That's
 normal: press Ctrl+C to stop it.
@@ -92,7 +92,7 @@ find it. The `env` block is optional; leave it out if you don't have an API key.
   "mcpServers": {
     "openalex": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/JOSETRA44/openalex-mcp", "openalex-mcp"],
+      "args": ["openalex-mcp"],
       "env": {
         "OPENALEX_API_KEY": "YOUR_API_KEY_HERE"
       }
@@ -120,7 +120,7 @@ Restart the client after editing its config.
     "openalex": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/JOSETRA44/openalex-mcp", "openalex-mcp"],
+      "args": ["openalex-mcp"],
       "env": { "OPENALEX_API_KEY": "YOUR_API_KEY_HERE" }
     }
   }
@@ -137,7 +137,7 @@ Restart the client after editing its config.
     "openalex": {
       "command": {
         "path": "uvx",
-        "args": ["--from", "git+https://github.com/JOSETRA44/openalex-mcp", "openalex-mcp"],
+        "args": ["openalex-mcp"],
         "env": { "OPENALEX_API_KEY": "YOUR_API_KEY_HERE" }
       }
     }
@@ -153,7 +153,7 @@ Restart the client after editing its config.
 mcpServers:
   - name: openalex
     command: uvx
-    args: ["--from", "git+https://github.com/JOSETRA44/openalex-mcp", "openalex-mcp"]
+    args: ["openalex-mcp"]
     env:
       OPENALEX_API_KEY: "YOUR_API_KEY_HERE"
 ```
@@ -223,7 +223,7 @@ OpenAlex filter syntax with examples.
 To inspect it interactively:
 
 ```bash
-npx @modelcontextprotocol/inspector uvx --from git+https://github.com/JOSETRA44/openalex-mcp openalex-mcp
+npx @modelcontextprotocol/inspector uvx openalex-mcp
 ```
 
 ---
@@ -343,7 +343,7 @@ npx skills add JOSETRA44/openalex-mcp --skill openalex-researcher
 
 **`openalex: command not found` after installing.** `uv tool install` puts commands in
 `~/.local/bin`. Add it to your `PATH` (`uv tool update-shell` does this), or use the
-`uvx --from ...` form.
+`uvx openalex-mcp` form.
 
 **The client shows no tools.** Check the command in its config by running it in a
 terminal. It should start and wait silently; an error there is the real problem.

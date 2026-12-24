@@ -8,7 +8,7 @@ command instead of a tool call).
 
 Before relying on it, confirm it's installed:
 ```bash
-openalex --version || uv tool install git+https://github.com/JOSETRA44/openalex-mcp   # not on PyPI yet
+openalex --version || uv tool install openalex-mcp
 ```
 
 Auth works the same way as the MCP server — set `OPENALEX_API_KEY` in the environment
