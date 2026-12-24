@@ -6,7 +6,6 @@ import tomllib
 from pathlib import Path
 
 import pytest
-
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from openalex_mcp import __version__
